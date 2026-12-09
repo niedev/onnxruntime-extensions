@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.library' version '8.10.1'
+}
+
+def targetAbis = ['arm64-v8a', 'armeabi-v7a', 'x86']
+def nativeMinSdk = 28
+def ndkRevision = '28.0.12674087'
+def nativeOutput = rootProject.file("out/studio-native/${ndkRevision}/api${nativeMinSdk}")
+def jniDir = new File(nativeOutput, 'intermediates/jnilibs/Release')
+
+// The nested Java build runs its own clean task against java/build.
+layout.buildDirectory.set(rootProject.layout.projectDirectory.dir('out/studio-aar'))
+
+android {
+    namespace 'ai.onnxruntime.extensions'
+    compileSdk 36
+    ndkVersion ndkRevision
+
+    defaultConfig {
+        minSdk nativeMinSdk
+        ndk {
+            abiFilters.addAll(targetAbis)
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    sourceSets.main.jniLibs.srcDirs = [jniDir]
+}
+
+def sdkDir = androidComponents.sdkComponents.sdkDirectory
+def nativeTask = tasks.register('buildExtensionsNative', Exec) {
+    group = 'build'
+    description = 'Builds the release Android shared libraries and stages them by ABI.'
+    workingDir rootProject.projectDir
+    environment 'JAVA_HOME', System.getProperty('java.home')
+    doFirst {
+        def sdk = sdkDir.get().asFile
+        def ndk = new File(sdk, "ndk/${ndkRevision}")
+        commandLine 'py', '-3', 'tools/android/build_aar.py',
+                '--mode', 'build_so_only', '--config', 'Release',
+                '--api_level', nativeMinSdk.toString(),
+                '--sdk_path', sdk.absolutePath, '--ndk_path', ndk.absolutePath,
+                '--output_dir', nativeOutput.absolutePath
+
+        targetAbis.each { arch ->
+            args '--abi', arch
+        }
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn nativeTask }
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.7.0'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.7.0'
+    testImplementation 'com.google.protobuf:protobuf-java:3.21.7'
+}

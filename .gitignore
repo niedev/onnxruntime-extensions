@@ -47,6 +47,7 @@ temp_*onnx*
 */.gradle
 java/hs_*.log
 *.class
+.gradle
 # Compiled Dynamic libraries
 *.so
 *.dylib

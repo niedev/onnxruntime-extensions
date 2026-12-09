@@ -15,7 +15,9 @@ set(JAVA_OUTPUT_TEMP ${CMAKE_CURRENT_BINARY_DIR}/java-temp)
 set(JAVA_OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/java)
 
 # use the gradle wrapper if it exists
-if(EXISTS "${JAVA_ROOT}/gradlew")
+if(CMAKE_HOST_WIN32 AND EXISTS "${JAVA_ROOT}/gradlew.bat")
+    set(GRADLE_EXECUTABLE cmd.exe /d /c call "${JAVA_ROOT}/gradlew.bat")
+elseif(EXISTS "${JAVA_ROOT}/gradlew")
     set(GRADLE_EXECUTABLE "${JAVA_ROOT}/gradlew")
 else()
     # fall back to gradle on our PATH
